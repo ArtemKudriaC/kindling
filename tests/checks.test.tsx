@@ -55,22 +55,32 @@ const forAll = async (n: number, seed: number, body: (r: () => number, i: number
 }
 const pick = <T,>(r: () => number, xs: T[]): T => xs[Math.floor(r() * xs.length)] as T
 
-test('every look, at rest and at work: an svg under 120000 characters, no script, the same picture twice, a palette, and it plays in the app unless it is listed still', async ($, on) => {
+// ponytail: four looks a test, the 5 s test limit is fixed; the ceiling is one look at a time
+const someLooks = async ($: any, on: any, some: string[], busy: boolean) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  if (busy) await $.turn.start({ turnId: 't1' })
+  for (const id of some) {
+    const svg = await draw($, id)
+    expect(problems(id, svg, `${id} ${busy ? 'at work' : 'at rest'}`)).toEqual([])
+    expect(await draw($, id)).toBe(svg)
+    expect(`${id} palette: ${PALETTES[id] !== undefined}`).toBe(`${id} palette: true`)
+  }
+}
+const EVERY = 'an svg under 120000 characters, no script, the same picture twice, a palette, and it plays in the app unless it is listed still'
+test('the looks the engine offers are the palettes, and every STILL look exists', async ($, on) => {
   engine(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const all = await ids($)
   expect([...all].sort()).toEqual(Object.keys(PALETTES).sort())
   expect([...STILL].filter(id => !all.includes(id))).toEqual([])
-  for (const busy of [false, true]) {
-    if (busy) await $.turn.start({ turnId: 't1' })
-    for (const id of all) {
-      const svg = await draw($, id)
-      expect(problems(id, svg, `${id} ${busy ? 'at work' : 'at rest'}`)).toEqual([])
-      expect(await draw($, id)).toBe(svg)
-      expect(`${id} palette: ${PALETTES[id] !== undefined}`).toBe(`${id} palette: true`)
-    }
-  }
 })
+const LOOKS = Object.keys(PALETTES)
+for (let i = 0; i < LOOKS.length; i += 4) {
+  const some = LOOKS.slice(i, i + 4)
+  test(`${some.join(', ')} at rest: ${EVERY}`, ($, on) => someLooks($, on, some, false))
+  test(`${some.join(', ')} at work: ${EVERY}`, ($, on) => someLooks($, on, some, true))
+}
 
 test('the all-looks check is red on an oversized, scripted, refused or wrongly listed scene', () => {
   const ok = '<svg viewBox="0 0 10 10"><rect width="1" height="1"/></svg>'
